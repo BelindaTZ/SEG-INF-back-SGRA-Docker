@@ -44,10 +44,8 @@ docker compose ps
 La API queda disponible en `http://localhost:8080`. Usa
 `SGRA_BACKEND_PORT` para cambiar el puerto local.
 
-En Windows, ejecuta estos comandos y los scripts de `database/tools/` desde
-WSL2 (Ubuntu) con Docker Desktop integrado; requieren Bash, `flock` y GNU
-coreutils. Mantén los repositorios dentro de WSL para conservar los permisos
-`600` de los archivos de entorno.
+En Windows, sigue la [instalación con PowerShell y Docker Desktop](database/README.md#windows-con-powershell).
+El instalador prepara PostgreSQL, el backend y el frontend desde Windows.
 
 El perfil PostgreSQL local usa TLS deshabilitado solo para el PostgreSQL
 interno de Docker. Fuera del perfil local, las herramientas requieren TLS

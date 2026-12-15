@@ -5,14 +5,59 @@ Esta carpeta contiene el Compose independiente de PostgreSQL. El proyecto
 `127.0.0.1:5433` publicado hacia `5432`. Cuando se conecte el backend a la red
 externa `sgra-network`, usa `postgres:5432` desde esa red.
 
-### Windows
+### Windows con PowerShell
 
-En Windows, ejecuta los comandos de esta guía y los scripts de `tools/` dentro
-de WSL2 (Ubuntu) con la integración de Docker Desktop habilitada. Los scripts
-requieren Bash, `flock` y GNU coreutils; PowerShell o Git Bash no garantizan
-esas utilidades. Clona los repositorios dentro del sistema de archivos de WSL
-(por ejemplo, `~/SGRA/...`) para conservar los permisos `600` de los archivos
-`.env` y evita ejecutar los scripts desde `/mnt/c`.
+Para una instalación inicial usa **PowerShell 7.2 o posterior** (`pwsh`) y
+Docker Desktop en modo de contenedores Linux. Docker Desktop puede usar WSL2
+como motor sin que instales Ubuntu. El instalador tampoco requiere Java ni
+Python en Windows: utiliza imágenes de contenedor para esas herramientas.
+
+1. Clona el backend y el frontend en NTFS. Copia el paquete autorizado a
+   `database/scripts/` y `database/data/datos.sql`, conservando los
+   directorios ocultos y los archivos tal como vienen en el paquete.
+2. Desde la raíz del backend, crea los archivos locales si aún no existen,
+   edítalos y completa las credenciales según las plantillas:
+
+   ```powershell
+   if (-not (Test-Path database/.env.postgres)) {
+       Copy-Item database/.env.postgres.example database/.env.postgres
+   }
+   if (-not (Test-Path .env.docker.local)) {
+       Copy-Item .env.docker.local.example .env.docker.local
+   }
+   ```
+
+   Deja ambas tareas automáticas en `false`. El instalador restringe los
+   archivos de entorno a tu usuario de Windows y a `SYSTEM` mediante ACL NTFS.
+3. Ejecuta el instalador pasando la ruta del repositorio frontend. Si
+   recibiste el seed académico y quieres cargarlo, agrega `-Seed`:
+
+   ```powershell
+   ./database/tools/instalar-windows.ps1 -Frontend ../SEG-INF-front-SGRA-Docker
+   # Variante con datos académicos de prueba:
+   ./database/tools/instalar-windows.ps1 -Frontend ../SEG-INF-front-SGRA-Docker -Seed C:/SGRA/seed-academico-portable.sql
+   ```
+
+   Cuando se soliciten las contraseñas de `sgra_app` y `sgra_backup`, usa las
+   mismas que configuraste en `.env.docker.local`. El instalador verifica el
+   paquete restaurado antes de aplicar la migración `005` y el seed opcional.
+   Luego sincroniza los roles y levanta el backend y el frontend.
+4. Abre `http://localhost:4200`, inicia sesión y verifica **Configuración →
+   Periodos académicos**. Con el seed, también puedes comprobar la matrícula
+   en el periodo activo desde una cuenta de estudiante.
+
+El instalador solo reconstruye un clúster inicial. Si ya tienes la base
+reconstruida, no vuelvas a ejecutar la instalación: inicia los tres Compose
+con los comandos de sus README. Si únicamente te falta la corrección `005`,
+aplícala desde la raíz del backend con PowerShell, sin reconstruir:
+
+```powershell
+Get-Content -Raw database/migrations/005_lectura_periodos_y_logo_sgra_app.sql |
+    docker exec -i sgra-postgres-local psql -X -v ON_ERROR_STOP=1 -U postgres -d SGRA-PRUEBA-03 -f -
+```
+
+Los comandos Bash de las siguientes secciones siguen disponibles para Linux
+o para quienes ya usen WSL2 con una distribución integrada en Docker Desktop.
 
 ## Configuración inicial
 
