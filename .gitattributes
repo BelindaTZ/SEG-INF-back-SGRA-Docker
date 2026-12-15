@@ -1,2 +1,6 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Preserve the exact bytes checked by database/scripts/integridad.sha256.
+/database/scripts/** -text
+/database/data/** -text
