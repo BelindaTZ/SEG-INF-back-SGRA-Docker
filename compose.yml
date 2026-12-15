@@ -6,14 +6,21 @@ services:
     build:
       context: .
       args:
-        PG_MAJOR: ${SGRA_PG_MAJOR:-18}
+        PG_MAJOR: ${SGRA_PG_MAJOR:-17}
     env_file:
-      - path: ${SGRA_BACKEND_ENV:-.env.docker}
-        required: false
+      - path: ${SGRA_BACKEND_ENV:-.env.docker.local}
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SGRA_BACKEND_PROFILES-docker-local,postgres-local}
     ports:
       - "127.0.0.1:${SGRA_BACKEND_PORT:-8080}:8080"
     volumes:
       - backend-backups:/var/lib/sgra/backups
+    networks:
+      - sgra-network
 
 volumes:
   backend-backups:
+
+networks:
+  sgra-network:
+    external: true

@@ -4,37 +4,39 @@
 
 El `Dockerfile` compila el JAR con Maven y Java 21. La imagen final incluye
 Java 21, fuentes para reportes y los clientes `pg_dump`, `pg_restore` y
-`psql`. Compose usa PostgreSQL cliente 18 por defecto. Si tu entorno
+`psql`. Compose usa PostgreSQL cliente 17 por defecto. Si tu entorno
 requiere otra versión, define `SGRA_PG_MAJOR` al construir con Compose.
 La zona horaria del contenedor es `America/Guayaquil` por defecto y se puede
 ajustar con `TZ` para recordatorios y respaldos programados.
 
-Para iniciar el backend, prepara la configuración de ejecución:
-
-```powershell
-Copy-Item .env.docker.example .env.docker
-```
-
-Completa `.env.docker` con valores del entorno autorizado. El perfil
-`docker-local` carga estos valores en lugar de consultar Azure Key Vault.
-Usa la misma clave maestra del entorno de destino si la base contiene datos
-cifrados. Si PostgreSQL corre en Windows, usa `host.docker.internal` en la URL
-JDBC. Si está en Azure o en otra máquina, usa su host y los parámetros TLS
-del entorno.
+Para usar PostgreSQL local, prepara `.env.docker.local` desde
+`.env.docker.local.example` con permisos `600` y credenciales locales de
+`sgra_app` y `sgra_backup`. Conserva la clave maestra original y las
+credenciales de las integraciones autorizadas. Los perfiles `docker-local`
+y `postgres-local` cargan estos valores y conectan a `postgres:5432` por la
+red compartida `sgra-network`. El puerto `127.0.0.1:5433` solo se utiliza
+desde el host. Compose fija `docker-local,postgres-local` por defecto aunque
+el archivo de entorno no incluya `SPRING_PROFILES_ACTIVE`. El cambio a otro
+entorno requiere seleccionar explícitamente tanto `SGRA_BACKEND_ENV` como
+`SGRA_BACKEND_PROFILES`.
 
 Se requiere una base PostgreSQL ya inicializada con los esquemas, funciones,
 tablas y roles de SGRA. Los adjuntos y respaldos en la nube requieren acceso
 a Azure Blob Storage. Las funciones de IA requieren Groq y las
 notificaciones usan el correo configurado en SGRA.
 
-Para usar Key Vault directamente, omite `SPRING_PROFILES_ACTIVE=docker-local`
-y configura `AZURE_TENANT_ID`, `AZURE_CLIENT_ID` y `AZURE_CLIENT_SECRET` para
-una identidad de aplicación autorizada a leer el almacén. La sesión
-interactiva de Azure CLI en Windows queda fuera del contenedor.
+Para usar Key Vault directamente en otro entorno, selecciona un archivo
+con `SGRA_BACKEND_ENV`, define `SGRA_BACKEND_PROFILES=` para no activar los
+perfiles locales y configura
+`AZURE_TENANT_ID`, `AZURE_CLIENT_ID` y `AZURE_CLIENT_SECRET` para una identidad
+autorizada a leer el almacén. Las sesiones interactivas de Azure CLI quedan
+fuera del contenedor.
 
 El `compose.yml` de esta raíz permite iniciar solo el backend:
 
-```powershell
+```bash
+docker network inspect sgra-network >/dev/null 2>&1 || docker network create sgra-network
+docker compose -f database/compose.yml up -d --wait postgres
 docker compose up --build -d
 docker compose ps
 ```
@@ -42,11 +44,28 @@ docker compose ps
 La API queda disponible en `http://localhost:8080`. Usa
 `SGRA_BACKEND_PORT` para cambiar el puerto local.
 
-Inicia el frontend por separado desde el `compose.yml` de
-`SEG-INF-front-SGRA-Docker`. Docker Desktop permite que el frontend acceda
-a la API mediante `host.docker.internal`. Si cambias el puerto del backend,
-configura el mismo valor de `SGRA_BACKEND_PORT` al iniciar el frontend.
-`docker compose down` en esta carpeta detiene solo el backend.
+En Windows, ejecuta estos comandos y los scripts de `database/tools/` desde
+WSL2 (Ubuntu) con Docker Desktop integrado; requieren Bash, `flock` y GNU
+coreutils. Mantén los repositorios dentro de WSL para conservar los permisos
+`600` de los archivos de entorno.
+
+El perfil PostgreSQL local usa TLS deshabilitado solo para el PostgreSQL
+interno de Docker. Fuera del perfil local, las herramientas requieren TLS
+por defecto. Los recordatorios y los respaldos programados quedan
+pausados inicialmente en local; pueden activarse por separado mediante
+`SGRA_REMINDER_ENABLED=true` y `SGRA_BACKUP_SCHEDULE_ENABLED=true`.
+Azure Blob Storage, Groq y SMTP conservan su configuración habitual.
+
+Desde `SEG-INF-front-SGRA-Docker`, ejecuta
+`docker compose up --build -d --wait frontend` y abre
+[http://localhost:4200](http://localhost:4200). Su Nginx reenvía `/api` y
+`/archivos-sgra` a `backend:8080` por la red externa `sgra-network`.
+El puerto publicado del backend no afecta ese destino interno.
+
+Para detenerlos sin eliminar contenedores ni volúmenes, ejecuta
+`docker compose stop frontend` en el repositorio del frontend. Luego,
+desde esta carpeta, ejecuta `docker compose stop backend` y
+`docker compose -f database/compose.yml stop postgres`.
 
 Para guardar una copia local de los respaldos desde el módulo de
 administración, usa la ruta `/var/lib/sgra/backups`. Compose la monta en un

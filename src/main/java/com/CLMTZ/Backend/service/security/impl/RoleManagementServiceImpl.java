@@ -4,9 +4,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
+import com.CLMTZ.Backend.config.DynamicDataSourceService;
 import com.CLMTZ.Backend.dto.security.Request.RoleManagementRequestDTO;
 import com.CLMTZ.Backend.dto.security.Response.FlatRoleMappingDTO;
 import com.CLMTZ.Backend.dto.security.Response.KpiDashboardManagementResponseDTO;
@@ -14,7 +17,6 @@ import com.CLMTZ.Backend.dto.security.Response.RoleListManagementConectionRespon
 import com.CLMTZ.Backend.dto.security.Response.RoleListManagementResponseDTO;
 import com.CLMTZ.Backend.dto.security.Response.RoleListResponseDTO;
 import com.CLMTZ.Backend.dto.security.Response.SpResponseDTO;
-import com.CLMTZ.Backend.model.security.RoleManagement;
 import com.CLMTZ.Backend.repository.security.custom.IRoleManagementCustomRepository;
 import com.CLMTZ.Backend.repository.security.jpa.IRoleManagementRepository;
 import com.CLMTZ.Backend.repository.security.jpa.IUserManagementRepository;
@@ -29,17 +31,24 @@ public class RoleManagementServiceImpl implements IRoleManagementService {
     private final IRoleManagementRepository roleManagementRepo;
     private final IRoleManagementCustomRepository roleManagementCustomRepo;
     private final IUserManagementRepository userManagementRepo;
+    private final DynamicDataSourceService dynamicDataSource;
 
     @Override
-    @Transactional(readOnly = true)
     public List<RoleManagementRequestDTO> listRoleNames(){
-
-        List<RoleManagement> rolesEntity = roleManagementRepo.findByStateTrue();
-
-        return rolesEntity.stream().map(rolEntity -> {
-            RoleManagementRequestDTO dto = new RoleManagementRequestDTO();           
-            dto.setRoleGId(rolEntity.getRoleGId()); 
-            dto.setRoleG(rolEntity.getRoleG());           
+        if (!dynamicDataSource.hasUserContext()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        Boolean authorized = dynamicDataSource.getJdbcTemplate().getJdbcTemplate().queryForObject(
+                "SELECT pg_has_role(current_user, 'role_admin', 'USAGE') "
+                        + "OR pg_has_role(current_user, 'role_administrador', 'USAGE')",
+                Boolean.class);
+        if (!Boolean.TRUE.equals(authorized)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        return roleManagementCustomRepo.listRolesManagement(null, true).stream().map(role -> {
+            RoleManagementRequestDTO dto = new RoleManagementRequestDTO();
+            dto.setRoleGId(role.getIdg());
+            dto.setRoleG(role.getNombreg());
             return dto;
         }).toList();
     }

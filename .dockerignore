@@ -4,3 +4,11 @@
 target
 .env*
 **/*.log
+database/
+**/.env*
+**/*.dump
+**/*.bak
+**/roles-local.sql
+**/restore-tmp
+**/restore-*.sql
+**/*.restore.sql

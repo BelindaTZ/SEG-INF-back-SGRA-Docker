@@ -1,0 +1,31 @@
+name: sgra-database
+
+services:
+  postgres:
+    image: postgres:17
+    container_name: sgra-postgres-local
+    restart: unless-stopped
+    env_file:
+      - .env.postgres
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - sgra-postgres-data:/var/lib/postgresql/data
+    networks:
+      - sgra-network
+    command: ["postgres", "-c", "timezone=America/Guayaquil"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 15s
+
+volumes:
+  sgra-postgres-data:
+    name: sgra-postgres-data
+
+networks:
+  sgra-network:
+    external: true
+    name: sgra-network

@@ -6,7 +6,7 @@ RUN mvn -B -ntp -DskipTests package \
     && cp target/Backend-*.jar /app/sgra.jar
 
 FROM eclipse-temurin:21-jre-noble
-ARG PG_MAJOR=18
+ARG PG_MAJOR=17
 ENV TZ=America/Guayaquil
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl fontconfig fonts-dejavu-core \

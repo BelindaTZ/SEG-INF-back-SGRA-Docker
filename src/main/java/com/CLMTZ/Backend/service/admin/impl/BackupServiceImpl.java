@@ -31,6 +31,8 @@ import com.zaxxer.hikari.HikariDataSource;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.ApplicationListener;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
@@ -86,6 +88,7 @@ public class BackupServiceImpl implements IBackupService, ApplicationListener<Ap
     private final DataSource dataSource;
     private final EntityManagerFactory entityManagerFactory;
     private final JdbcTemplate jdbcTemplate;
+    private final Environment environment;
 
     // @Value fields (Spring injection after constructor)
     @Value("${sgra-master-key}")
@@ -93,6 +96,12 @@ public class BackupServiceImpl implements IBackupService, ApplicationListener<Ap
 
     @Value("${spring.datasource.url}")
     private String datasourceUrl;
+
+    @Value("${SGRA_DB_SSL_MODE:require}")
+    private String dbSslMode;
+
+    @Value("${sgra.backup.schedule.enabled:true}")
+    private boolean schedulesEnabled;
 
     @Value("${backup.db-username}")
     private String backupDbUser;
@@ -110,6 +119,9 @@ public class BackupServiceImpl implements IBackupService, ApplicationListener<Ap
 
     @Override
     public void onApplicationEvent(ApplicationReadyEvent event) {
+        if (!schedulesEnabled) {
+            return;
+        }
         scheduleRepository.findAll().forEach(entry ->
                 backupScheduler.applyEntry(entry.getId(), entry.isHabilitado(),
                         toCron(entry), () -> runScheduledBackup(entry.getId()))
@@ -195,7 +207,7 @@ public class BackupServiceImpl implements IBackupService, ApplicationListener<Ap
                     tempBackup.toAbsolutePath().toString()
             );
             pb.environment().put("PGPASSWORD", backupDbPassword);
-            pb.environment().put("PGSSLMODE",  "require");
+            configurePostgresTls(pb);
             pb.redirectErrorStream(true);
 
             Process process  = pb.start();
@@ -305,7 +317,7 @@ public class BackupServiceImpl implements IBackupService, ApplicationListener<Ap
                     "-c", "CREATE DATABASE \\\"" + newDbName + "\\\" WITH OWNER = \\\"" + backupDbUser + "\\\" ENCODING = 'UTF8';"
             );
             pbCreate.environment().put("PGPASSWORD", backupDbPassword);
-            pbCreate.environment().put("PGSSLMODE", "require");
+            configurePostgresTls(pbCreate);
             pbCreate.redirectErrorStream(true);
 
             Process createProcess = pbCreate.start();
@@ -336,7 +348,7 @@ public class BackupServiceImpl implements IBackupService, ApplicationListener<Ap
                     tempBackup.toAbsolutePath().toString()
             );
             pbRestore.environment().put("PGPASSWORD", backupDbPassword);
-            pbRestore.environment().put("PGSSLMODE", "require");
+            configurePostgresTls(pbRestore);
             pbRestore.redirectErrorStream(true);
 
             Process restoreProcess = pbRestore.start();
@@ -382,7 +394,7 @@ public class BackupServiceImpl implements IBackupService, ApplicationListener<Ap
                     "-tAc", "SELECT 1 FROM pg_database WHERE datname = '" + dbName + "';"
             );
             pb.environment().put("PGPASSWORD", backupDbPassword);
-            pb.environment().put("PGSSLMODE", "require");
+            configurePostgresTls(pb);
             pb.redirectErrorStream(true);
 
             Process process = pb.start();
@@ -409,7 +421,7 @@ public class BackupServiceImpl implements IBackupService, ApplicationListener<Ap
                     "-c", "DROP DATABASE IF EXISTS \"" + dbName + "\";"
             );
             pb.environment().put("PGPASSWORD", backupDbPassword);
-            pb.environment().put("PGSSLMODE", "require");
+            configurePostgresTls(pb);
             pb.redirectErrorStream(true);
 
             Process process = pb.start();
@@ -508,7 +520,7 @@ public class BackupServiceImpl implements IBackupService, ApplicationListener<Ap
                     "-F", "c", "-f", tempFileBackup.toAbsolutePath().toString()
             );
             pb.environment().put("PGPASSWORD", dbPassword);
-            pb.environment().put("PGSSLMODE",  "require");
+            configurePostgresTls(pb);
             pb.redirectErrorStream(true);
 
             Process process  = pb.start();
@@ -642,7 +654,7 @@ public class BackupServiceImpl implements IBackupService, ApplicationListener<Ap
             userRepository.findById(ctx.getUserId()).ifPresent(draft::setUsuario);
         }
         final BackupScheduleEntry saved = scheduleRepository.save(draft);
-        backupScheduler.applyEntry(saved.getId(), saved.isHabilitado(),
+        backupScheduler.applyEntry(saved.getId(), schedulesEnabled && saved.isHabilitado(),
                 toCron(saved), () -> runScheduledBackup(saved.getId()));
         return toDTO(saved);
     }
@@ -659,7 +671,7 @@ public class BackupServiceImpl implements IBackupService, ApplicationListener<Ap
         entry.setHora(dto.getHora());
         entry.setMinuto(dto.getMinuto());
         final BackupScheduleEntry updated = scheduleRepository.save(entry);
-        backupScheduler.applyEntry(updated.getId(), updated.isHabilitado(),
+        backupScheduler.applyEntry(updated.getId(), schedulesEnabled && updated.isHabilitado(),
                 toCron(updated), () -> runScheduledBackup(updated.getId()));
         return toDTO(updated);
     }
@@ -840,6 +852,16 @@ public class BackupServiceImpl implements IBackupService, ApplicationListener<Ap
             p.waitFor(5, TimeUnit.SECONDS);
             return p.exitValue() == 0;
         } catch (Exception e) { return false; }
+    }
+
+    private void configurePostgresTls(ProcessBuilder process) {
+        boolean local = environment.acceptsProfiles(Profiles.of("postgres-local"))
+                && "postgres".equals(parseUrl(datasourceUrl).host());
+        if (!List.of("require", "verify-ca", "verify-full").contains(dbSslMode)
+                && !(local && "disable".equals(dbSslMode))) {
+            throw new IllegalStateException("Modo TLS no permitido para las herramientas PostgreSQL.");
+        }
+        process.environment().put("PGSSLMODE", dbSslMode);
     }
 
     private DbInfo parseUrl(String url) {
