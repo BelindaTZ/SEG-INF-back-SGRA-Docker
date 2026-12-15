@@ -16,10 +16,6 @@
 *.dump
 *.bak
 
-# Datos sensibles
-/database/data/
-/database/scripts/
-
 # Scripts locales de restauración
 /database/restore-tmp/
 /database/**/restore-*.sql

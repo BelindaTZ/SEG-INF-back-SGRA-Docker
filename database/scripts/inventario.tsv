@@ -1,0 +1,17 @@
+script	entradas
+base-datos.sql	1
+comentarios.sql	51
+datos.sql	102
+esquemas.sql	5
+extensiones.sql	1
+funciones.sql	144
+indices.sql	22
+permisos.sql	246
+procedimientos.sql	30
+propietarios.sql	258
+restricciones.sql	143
+roles.sql	28
+secuencias.sql	57
+tablas.sql	57
+triggers.sql	31
+vistas.sql	21

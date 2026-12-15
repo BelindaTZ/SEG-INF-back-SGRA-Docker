@@ -244,8 +244,12 @@ Las herramientas PostgreSQL usan `SGRA_DB_SSL_MODE`, con `require` por defecto
 fuera de ese perfil. La base de emergencia `postgres` se consulta con el
 mismo `sgra_app`, y los respaldos programados usan `sgra_backup`.
 
-La línea base definitiva contiene las migraciones `001` a `004`. El
-manifiesto reconstruye esta versión sin volver a ejecutarlas. Las versiones
+El paquete privado distribuido contiene las migraciones `001` a `004`. La
+migración `005` (`lectura de periodos y logo`) se aplica aparte después de
+reconstruir y verificar la base; es idempotente y quedará incorporada cuando
+se reexporten `scripts/` y `data/`. Sin ella, el módulo de configuración
+responde HTTP 500 al listar periodos. El manifiesto reconstruye esta versión
+sin volver a ejecutar las migraciones incorporadas. Las versiones
 anteriores se conservaron en `restore-tmp/linea-base-fase3.*` y
 `restore-tmp/linea-base-001-003.*`. Se reconstruyeron las 51 tablas, 417
 filas y 51 estados de secuencia en un destino aislado; configurar los roles
@@ -353,6 +357,18 @@ contraseñas supuestas.
 
    El reconstructor exige un clúster inicial y se niega a sobrescribir bases
    o roles. No se necesita el dump original ni acceso a Azure PostgreSQL.
+
+   Si el paquete recibido todavía no incorpora la migración `005`, aplícala
+   después de `verificar.sh`:
+
+   ```bash
+   docker exec -i sgra-postgres-local psql -X -v ON_ERROR_STOP=1 \
+     -U postgres -d SGRA-PRUEBA-03 -f - \
+     < database/migrations/005_lectura_periodos_y_logo_sgra_app.sql
+   ```
+
+   Es idempotente y solo otorga lectura a `sgra_app`. Sin ella, el módulo
+   de configuración falla al cargar los periodos.
 4. Desde un terminal, ejecuta `docker exec -it sgra-postgres-local psql
    -X -U postgres -d postgres` y usa `\password sgra_app` y
    `\password sgra_backup`. Introduce por los prompts ocultos las mismas

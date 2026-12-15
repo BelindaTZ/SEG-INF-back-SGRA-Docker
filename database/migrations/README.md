@@ -27,6 +27,15 @@ permisos de `pgcrypto`, lectura de autenticación y configuración de la ruta
 local de respaldos. Registra qué nuevas migraciones incorpora cada línea
 base antes de distribuirla; no las deduzcas únicamente del nombre del archivo.
 
+`005_lectura_periodos_y_logo_sgra_app.sql` es posterior a la línea base
+distribuida. Otorga solo `SELECT` a `sgra_app` sobre
+`academico.tbperiodos`, `seguridad.tblogoinstituciones` y
+`general.tbinstituciones`, porque el listado de periodos y el logo usan el
+datasource principal del backend. Sin esa migración, el módulo de
+configuración responde HTTP 500 al cargar periodos. Aplícala después de
+reconstruir y verificar la base; es idempotente. Al reexportar `scripts/` y
+`data/`, quedará incorporada en la nueva línea base.
+
 `004_lectura_relaciones_de_autenticacion.sql` se validó en la instancia
 aislada antes de aplicarla en la principal. Al retirar cualquiera de sus cinco
 concesiones `SELECT`, el login ordinario volvió a responder HTTP 401 al
