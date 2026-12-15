@@ -54,6 +54,7 @@ function Write-FileBytes($Path, $Stream) {
 }
 
 function Protect-Path($Path, [bool] $Directory) {
+    $Path = (Resolve-Path -LiteralPath $Path).ProviderPath
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent().User
     $acl = if ($Directory) { [Security.AccessControl.DirectorySecurity]::new() }
            else { [Security.AccessControl.FileSecurity]::new() }
@@ -63,7 +64,15 @@ function Protect-Path($Path, [bool] $Directory) {
         $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new(
             $sid, 'FullControl', $inheritance, 'None', 'Allow'))
     }
-    Set-Acl -LiteralPath $Path -AclObject $acl
+    if ($Directory) {
+        [System.IO.FileSystemAclExtensions]::SetAccessControl(
+            [System.IO.DirectoryInfo]::new($Path), $acl
+        )
+    } else {
+        [System.IO.FileSystemAclExtensions]::SetAccessControl(
+            [System.IO.FileInfo]::new($Path), $acl
+        )
+}
 }
 
 function Save-DockerOutput($Path, [string[]] $Arguments, [scriptblock] $WriteInput) {
