@@ -21,3 +21,5 @@
 /database/**/restore-*.sql
 *.restore.sql
 roles-local.sql
+
+/siem/.wazuh/

@@ -1,0 +1,21 @@
+{
+  "policy": {
+    "description": "Conserva los índices de alertas del laboratorio SGRA durante 30 días.",
+    "default_state": "conservar",
+    "states": [
+      {
+        "name": "conservar",
+        "actions": [],
+        "transitions": [
+          { "state_name": "expirar", "conditions": { "min_index_age": "30d" } }
+        ]
+      },
+      {
+        "name": "expirar",
+        "actions": [{ "delete": {} }],
+        "transitions": []
+      }
+    ],
+    "ism_template": [{ "index_patterns": ["wazuh-alerts-4.x-*"], "priority": 10 }]
+  }
+}

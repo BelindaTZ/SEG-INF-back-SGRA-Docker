@@ -1,0 +1,10 @@
+services:
+  backend:
+    environment:
+      SPRING_PROFILES_ACTIVE: docker-local,postgres-local,siem
+    volumes:
+      - siem-events:/var/lib/sgra/siem
+
+volumes:
+  siem-events:
+    name: sgra-siem-events

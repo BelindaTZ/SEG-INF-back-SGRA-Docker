@@ -12,3 +12,4 @@ database/
 **/restore-tmp
 **/restore-*.sql
 **/*.restore.sql
+siem/

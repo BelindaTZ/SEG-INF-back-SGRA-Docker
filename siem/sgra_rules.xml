@@ -1,0 +1,23 @@
+<group name="sgra,">
+    <rule id="110410" level="1">
+        <decoded_as>json</decoded_as>
+        <field name="service">^sgra-backend$</field>
+        <field name="event_type">^autenticacion_fallida$</field>
+        <description>SGRA: autenticación fallida</description>
+    </rule>
+
+    <rule id="110411" level="8" frequency="5" timeframe="120">
+        <if_matched_sid>110410</if_matched_sid>
+        <same_field>actor</same_field>
+        <same_field>origin</same_field>
+        <description>SGRA: fallos de autenticación repetidos para la misma cuenta y origen</description>
+    </rule>
+
+    <rule id="110412" level="7">
+        <decoded_as>json</decoded_as>
+        <field name="service">^sgra-backend$</field>
+        <field name="event_type">^acceso_denegado$</field>
+        <field name="outcome">^denegado$</field>
+        <description>SGRA: acceso denegado a un usuario autenticado</description>
+    </rule>
+</group>
