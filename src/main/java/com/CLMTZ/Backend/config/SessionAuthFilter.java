@@ -5,10 +5,12 @@ import jakarta.servlet.*;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
+import org.springframework.web.servlet.HandlerMapping;
 
 import java.io.IOException;
 import java.util.Arrays;
@@ -16,10 +18,12 @@ import java.util.List;
 
 @Component
 @Order(1)
+@RequiredArgsConstructor
 public class SessionAuthFilter implements Filter {
 
     private static final Logger log = LoggerFactory.getLogger(SessionAuthFilter.class);
     private static final String SESSION_CTX_KEY = "CTX";
+    private final SiemEvents siemEvents;
 
     // Rutas públicas que no requieren autenticación
     private static final List<String> PUBLIC_PATHS = Arrays.asList(
@@ -81,6 +85,7 @@ public class SessionAuthFilter implements Filter {
             if (!isChangePasswordPath(path)) {
                 log.debug("Usuario con estado 'C' intentó acceder a ruta restringida: {}", path);
                 sendForbidden(httpResponse, "Debe cambiar su contraseña antes de acceder al sistema.");
+                siemEvents.accessDenied(httpRequest, ctx.getUsername(), "api/protegida");
                 return;
             }
         }
@@ -92,6 +97,11 @@ public class SessionAuthFilter implements Filter {
 
             // Sesión válida, continuar
             chain.doFilter(request, response);
+            if (httpResponse.getStatus() == HttpServletResponse.SC_FORBIDDEN) {
+                Object pattern = httpRequest.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+                String resource = pattern == null ? "api/protegida" : pattern.toString();
+                siemEvents.accessDenied(httpRequest, ctx.getUsername(), resource);
+            }
         } finally {
             // IMPORTANTE: Limpiar siempre al final del request para evitar memory leaks
             UserContextHolder.clear();

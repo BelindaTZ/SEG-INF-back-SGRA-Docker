@@ -20,7 +20,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system sgra \
     && useradd --system --gid sgra --home-dir /app sgra \
-    && install -d -o sgra -g sgra /var/lib/sgra/backups
+    && install -d -o sgra -g sgra /var/lib/sgra/backups /var/lib/sgra/siem
 WORKDIR /app
 COPY --from=build /app/sgra.jar ./sgra.jar
 USER sgra

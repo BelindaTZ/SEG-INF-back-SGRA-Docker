@@ -1,6 +1,7 @@
 package com.CLMTZ.Backend.service.security.impl;
 
 import com.CLMTZ.Backend.config.UserConnectionPool;
+import com.CLMTZ.Backend.config.SiemEvents;
 import com.CLMTZ.Backend.dto.security.Request.ChangePasswordRequestDTO;
 import com.CLMTZ.Backend.dto.security.Request.LoginRequestDTO;
 import com.CLMTZ.Backend.dto.security.Request.ServerCredentialRequestDTO;
@@ -44,6 +45,7 @@ public class AuthServiceImpl implements IAuthService {
     private final ICredentialRepository credentialRepository;
     private final UserConnectionPool userConnectionPool;
     private final IAccessAuditService accessAuditSer;
+    private final SiemEvents siemEvents;
 
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
@@ -57,6 +59,7 @@ public class AuthServiceImpl implements IAuthService {
         // 1. Buscar acceso por username
         Optional<Access> accessOpt = accessRepository.findByUsername(request.getUsername());
         if (accessOpt.isEmpty()) {
+            siemEvents.authenticationFailed(requestSer, request.getUsername());
             log.warn("Usuario no encontrado: {}", request.getUsername());
             throw new RuntimeException("Credenciales inválidas");
         }
@@ -66,12 +69,14 @@ public class AuthServiceImpl implements IAuthService {
         // 2. Verificar el estado de la cuenta ('A' = Activo, 'I' = Inactivo, 'C' = Cambio contraseña)
         Character accountState = access.getState();
         if (accountState == null || accountState.equals('I')) {
+            siemEvents.authenticationFailed(requestSer, access.getUsername());
             log.warn("Cuenta inactiva para usuario: {}", request.getUsername());
             throw new RuntimeException("La cuenta está desactivada. Contacte al administrador.");
         }
 
         // 3. Verificar password con BCrypt
         if (!passwordEncoder.matches(request.getPassword(), access.getPassword())) {
+            siemEvents.authenticationFailed(requestSer, access.getUsername());
             log.warn("Contraseña incorrecta para usuario: {}", request.getUsername());
             throw new RuntimeException("Credenciales inválidas");
         }
