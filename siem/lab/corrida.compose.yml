@@ -1,0 +1,35 @@
+services:
+  backend:
+    image: ${SGRA_LAB_BACKEND_IMAGE:-sgra-siem-backend-build:local}
+    entrypoint: ["/bin/bash", "-ec"]
+    command:
+      - >-
+        mvn -q -ntp dependency:build-classpath -DincludeScope=test -Dmdep.outputFile=/tmp/lab-classpath
+        && mkdir -p /tmp/sgra-http-lab
+        && javac -cp "/app/target/classes:$$(cat /tmp/lab-classpath)" -d /tmp/sgra-http-lab /lab/SiemHttpLab.java
+        && exec java -Dspring.devtools.restart.enabled=false
+        -cp "/tmp/sgra-http-lab:/app/target/classes:$$(cat /tmp/lab-classpath)" com.CLMTZ.Backend.config.SiemHttpLab
+        --spring.config.location=classpath:/application-siem.properties
+        --spring.profiles.active=siem --spring.cloud.azure.keyvault.secret.property-source-enabled=false
+        --sgra-master-key=fixture --server.port=8080
+    environment:
+      SGRA_SIEM_HMAC_KEY: ${LAB_HMAC_KEY:?}
+      SGRA_SIEM_PROXY_TOKEN: ${LAB_PROXY_TOKEN:?}
+      SGRA_LAB_PASSWORD: ${LAB_PASSWORD:?}
+    volumes:
+      - ${SGRA_SIEM_DIR:?}/lab:/lab:ro
+      - sgra-siem-events:/var/lib/sgra/siem
+
+  frontend:
+    image: sgra-siem-frontend-build:local
+    environment:
+      SGRA_SIEM_PROXY_TOKEN: ${LAB_PROXY_TOKEN:?}
+    ports:
+      - "127.0.0.1:14200:80"
+
+  wazuh.dashboard:
+    ports: !override
+      - "127.0.0.1:18443:5601"
+
+volumes:
+  sgra-siem-events: !override {}

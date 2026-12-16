@@ -1,0 +1,4 @@
+services:
+  wazuh.manager:
+    volumes:
+      - ${SGRA_SIEM_DIR:?}/.wazuh/corrida/manager-replay.conf:/wazuh-config-mount/etc/ossec.conf:ro

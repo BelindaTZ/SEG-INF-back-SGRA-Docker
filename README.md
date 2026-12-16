@@ -69,6 +69,9 @@ Para guardar una copia local de los respaldos desde el módulo de
 administración, usa la ruta `/var/lib/sgra/backups`. Compose la monta en un
 volumen persistente del proyecto en ejecución.
 
+El [laboratorio SIEM](siem/README.md) documenta el perfil `siem`, la integración
+local con Wazuh y la validación con cuentas y datos ficticios.
+
 Backend del Sistema de Gestión de Refuerzos Académicos (SGRA), desarrollado con **Spring Boot 4** y **Java 21**.
 
 ---
