@@ -1,0 +1,22 @@
+services:
+  backend:
+    networks:
+      siem-index:
+    volumes:
+      - type: bind
+        source: ./siem/sgra_rules.xml
+        target: /etc/sgra/sgra_rules.xml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${SGRA_SIEM_INDEX_CA_FILE:?Indique el certificado CA del indexador}
+        target: /etc/sgra/wazuh-ca.pem
+        read_only: true
+        bind:
+          create_host_path: false
+
+networks:
+  siem-index:
+    external: true
+    name: sgra-siem-index

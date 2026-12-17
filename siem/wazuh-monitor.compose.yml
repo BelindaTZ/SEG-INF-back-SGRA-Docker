@@ -1,0 +1,10 @@
+services:
+  wazuh.indexer:
+    networks:
+      default:
+      siem-index:
+
+networks:
+  siem-index:
+    external: true
+    name: sgra-siem-index

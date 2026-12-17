@@ -1,6 +1,6 @@
 <ossec_config>
     <localfile>
-        <location>/var/lib/sgra/siem/events.jsonl</location>
+        <location>/var/lib/sgra/siem/events.jsonl*</location>
         <log_format>json</log_format>
         <only-future-events>no</only-future-events>
     </localfile>

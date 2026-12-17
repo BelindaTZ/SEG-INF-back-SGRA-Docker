@@ -1,6 +1,7 @@
 package com.CLMTZ.Backend.config;
 
 import com.CLMTZ.Backend.controller.security.AuthController;
+import com.CLMTZ.Backend.controller.admin.SiemController;
 import com.CLMTZ.Backend.dto.security.Request.ServerCredentialRequestDTO;
 import com.CLMTZ.Backend.model.general.User;
 import com.CLMTZ.Backend.model.security.Access;
@@ -12,6 +13,7 @@ import com.CLMTZ.Backend.repository.security.jpa.IAccessRepository;
 import com.CLMTZ.Backend.repository.security.jpa.IUsersRolesRepository;
 import com.CLMTZ.Backend.service.security.IAccessAuditService;
 import com.CLMTZ.Backend.service.security.impl.AuthServiceImpl;
+import com.CLMTZ.Backend.service.admin.SiemMonitor;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.http.converter.autoconfigure.HttpMessageConvertersAutoConfiguration;
@@ -40,7 +42,8 @@ import static org.mockito.Mockito.when;
 @Configuration(proxyBeanMethods = false)
 @ImportAutoConfiguration({TomcatServletWebServerAutoConfiguration.class, DispatcherServletAutoConfiguration.class,
         WebMvcAutoConfiguration.class, JacksonAutoConfiguration.class, HttpMessageConvertersAutoConfiguration.class})
-@Import({SessionAuthFilter.class, AuthController.class, SiemHttpLab.ControlController.class})
+@Import({SessionAuthFilter.class, AuthController.class, SiemHttpLab.ControlController.class,
+        SiemController.class, SiemMonitor.class})
 public class SiemHttpLab {
 
     public static void main(String[] args) {
@@ -71,12 +74,18 @@ public class SiemHttpLab {
         register(accounts, "laboratorio-secuencia", 4, 'A', hash);
         register(accounts, "laboratorio-rafaga", 5, 'A', hash);
         register(accounts, "laboratorio-ventana", 6, 'A', hash);
+        register(accounts, "laboratorio-admin", 7, 'A', hash);
 
         Role role = new Role();
         role.setRole("Estudiante");
         UsersRoles assignment = new UsersRoles();
         assignment.setRoleId(role);
         when(roles.findActiveRolesByUserId(anyInt())).thenReturn(List.of(assignment));
+        Role admin = new Role();
+        admin.setRole("Administrador");
+        UsersRoles adminAssignment = new UsersRoles();
+        adminAssignment.setRoleId(admin);
+        when(roles.findActiveRolesByUserId(7)).thenReturn(List.of(adminAssignment));
         ServerCredentialRequestDTO server = mock(ServerCredentialRequestDTO.class);
         when(server.getDbUser()).thenReturn("laboratorio");
         when(credentials.getServerCredential(anyInt(), anyString())).thenReturn(Optional.of(server));
